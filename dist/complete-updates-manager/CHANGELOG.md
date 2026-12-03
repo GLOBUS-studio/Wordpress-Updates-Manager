@@ -2,7 +2,27 @@
 
 All notable changes to Complete Updates Manager will be documented in this file.
 
-## [1.0.2] — Unreleased
+## [1.1.0] — 2026-12-03
+
+### Fixed
+- Aligned plugin header name, readme title, license and version metadata
+- Added `Requires at least` and `Requires PHP` plugin headers
+- Added strict sanitization for settings, nonces and Version Freeze values
+- Fixed the Update Monitoring tab so its settings form is rendered and saved
+- Fixed update monitoring for plugins and themes by allowing WordPress.org requests during monitoring checks
+- Made HTTP update blocking respect each individual update type
+- Replaced invalid `pre_http_request` boolean response with a valid response array
+- Removed the destructive `remove_all_filters( 'plugins_api' )` option
+- Removed conflicting legacy update filters
+- Corrected the multisite claim in the readme
+- Fixed admin bar rendering on front-end requests by removing the `get_plugin_data()` dependency
+
+### Changed
+- Renamed the Security Monitoring UI to Update Monitoring and clarified what it reports
+- Version Freeze now documents that direct uploads and WP-CLI are not blocked
+- Expanded PHPUnit coverage
+
+## [1.0.2] — 2025-06-30
 
 ### Added
 - **Uninstall handler** (`uninstall.php`) — Cleans all plugin options and transients on removal

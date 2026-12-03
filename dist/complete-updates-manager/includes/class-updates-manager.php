@@ -23,6 +23,38 @@ class Complete_Updates_Manager {
 	private $settings;
 
 	/**
+	 * Whether a security/update monitoring check is currently running.
+	 *
+	 * When true, HTTP requests to WordPress.org update endpoints are allowed
+	 * so the monitoring feature can fetch fresh data.
+	 *
+	 * @since 1.1.0
+	 * @var bool
+	 */
+	private static $security_check_in_progress = false;
+
+	/**
+	 * Mark the start or end of an update monitoring check.
+	 *
+	 * @since 1.1.0
+	 * @param bool $in_progress Whether a monitoring check is running.
+	 * @return void
+	 */
+	public static function set_security_check_in_progress( $in_progress ) {
+		self::$security_check_in_progress = (bool) $in_progress;
+	}
+
+	/**
+	 * Check whether an update monitoring check is running.
+	 *
+	 * @since 1.1.0
+	 * @return bool
+	 */
+	public static function is_security_check_in_progress() {
+		return self::$security_check_in_progress;
+	}
+
+	/**
 	 * Initialize the class and set up hooks
 	 *
 	 * Registers all necessary hooks and filters to disable updates
@@ -69,23 +101,14 @@ class Complete_Updates_Manager {
 	 * @return array Plugin settings
 	 */
 	private function get_settings() {
-		$default_settings = array(
-			'disable_core_updates'       => 1,
-			'disable_plugin_updates'     => 1,
-			'disable_theme_updates'      => 1,
-			'monitor_security_updates'   => 0,
-			'security_check_interval'    => 'daily',
-			'disable_plugins_api_filter' => 0,
-		);
-
 		$settings = get_option( 'wum_settings', array() );
 
-		// Validate the retrieved data
+		// Validate the retrieved data.
 		if ( empty( $settings ) || ! is_array( $settings ) ) {
 			$settings = array();
 		}
 
-		return wp_parse_args( $settings, $default_settings );
+		return wp_parse_args( $settings, wum_get_default_settings() );
 	}
 
 	/**
@@ -141,39 +164,107 @@ class Complete_Updates_Manager {
 	 * @return mixed        True to block request, default value otherwise
 	 */
 	public function block_update_requests( $pre, $args, $url ) {
-		// Check for empty URL
-		if ( empty( $url ) ) {
+		// Respect a response already produced by an earlier filter.
+		if ( false !== $pre ) {
 			return $pre;
 		}
 
-		// Check for valid URL
-		if ( ! $host = parse_url( $url, PHP_URL_HOST ) ) {
+		if ( empty( $url ) || ! is_string( $url ) ) {
 			return $pre;
 		}
 
-		$url_data = parse_url( $url );
+		$host = wp_parse_url( $url, PHP_URL_HOST );
 
-		// Block specific requests to WordPress API
-		// Block check-version, browse-happy and serve-happy requests
-		if ( false !== stripos( $host, 'api.wordpress.org' ) &&
-			isset( $url_data['path'] ) &&
-			( false !== stripos( $url_data['path'], 'update-check' ) ||
-			false !== stripos( $url_data['path'], 'version-check' ) ||
-			false !== stripos( $url_data['path'], 'browse-happy' ) ||
-			false !== stripos( $url_data['path'], 'serve-happy' ) ) ) {
-
-			// Allow security monitoring if enabled
-			if ( $this->settings['monitor_security_updates'] &&
-				false !== stripos( $url_data['path'], 'version-check' ) ) {
-				return $pre;
-			}
-
-			// Return true to block request
-			return true;
+		if ( empty( $host ) || 'api.wordpress.org' !== strtolower( $host ) ) {
+			return $pre;
 		}
 
-		// Don't block other requests
-		return $pre;
+		$path = wp_parse_url( $url, PHP_URL_PATH );
+
+		if ( empty( $path ) || ! is_string( $path ) ) {
+			return $pre;
+		}
+
+		$path = strtolower( $path );
+
+		// A monitoring check needs fresh update data from WordPress.org.
+		if ( self::is_security_check_in_progress() ) {
+			return $pre;
+		}
+
+		$type = $this->get_update_type_from_path( $path );
+
+		if ( '' === $type || ! $this->is_type_disabled( $type ) ) {
+			return $pre;
+		}
+
+		// Core version checks may run when monitoring is enabled.
+		if ( 'core' === $type && ! empty( $this->settings['monitor_security_updates'] ) ) {
+			return $pre;
+		}
+
+		return $this->get_blocked_http_response();
+	}
+
+	/**
+	 * Resolve an update type from a WordPress.org API path.
+	 *
+	 * @since 1.1.0
+	 * @param string $path Request path.
+	 * @return string core|plugin|theme or an empty string.
+	 */
+	private function get_update_type_from_path( $path ) {
+		if ( false !== strpos( $path, 'core/' )
+			|| false !== strpos( $path, 'version-check' )
+			|| false !== strpos( $path, 'browse-happy' )
+			|| false !== strpos( $path, 'serve-happy' ) ) {
+			return 'core';
+		}
+
+		if ( false !== strpos( $path, 'plugins/update-check' ) || false !== strpos( $path, 'plugin-update-check' ) ) {
+			return 'plugin';
+		}
+
+		if ( false !== strpos( $path, 'themes/update-check' ) || false !== strpos( $path, 'theme-update-check' ) ) {
+			return 'theme';
+		}
+
+		return '';
+	}
+
+	/**
+	 * Check whether a specific update type is disabled in settings.
+	 *
+	 * @since 1.1.0
+	 * @param string $type core|plugin|theme.
+	 * @return bool
+	 */
+	private function is_type_disabled( $type ) {
+		$setting_key = 'disable_' . $type . '_updates';
+
+		return isset( $this->settings[ $setting_key ] ) && ! empty( $this->settings[ $setting_key ] );
+	}
+
+	/**
+	 * Build a minimal blocked HTTP response.
+	 *
+	 * Returning an array keeps the WordPress HTTP API contract intact and
+	 * avoids type errors in callers that expect a response array.
+	 *
+	 * @since 1.1.0
+	 * @return array
+	 */
+	private function get_blocked_http_response() {
+		return array(
+			'headers'  => array(),
+			'body'     => '',
+			'response' => array(
+				'code'    => 403,
+				'message' => 'Forbidden',
+			),
+			'cookies'  => array(),
+			'filename' => null,
+		);
 	}
 
 	/**
@@ -186,9 +277,13 @@ class Complete_Updates_Manager {
 	 * @return mixed         False to remove event, event object otherwise
 	 */
 	public function filter_cron_events( $event ) {
-		// Skip if security monitoring is enabled and this is a version check
-		if ( $this->settings['monitor_security_updates'] &&
-			$event->hook === 'wp_version_check' ) {
+		if ( ! is_object( $event ) || empty( $event->hook ) ) {
+			return $event;
+		}
+
+		// Skip if security monitoring is enabled and this is a core version check.
+		if ( ! empty( $this->settings['monitor_security_updates'] ) &&
+			'wp_version_check' === $event->hook ) {
 			return $event;
 		}
 
@@ -226,97 +321,134 @@ class Complete_Updates_Manager {
 	 * @return object            Modified transient value
 	 */
 	public function override_version_check( $transient ) {
-		global $wp_version; // Ensure $wp_version is available if needed later.
-
-		$current_filter = current_filter();
-
-		// --- 1. Apply Version Freeze logic to $transient ---
-		// This modifies $transient directly by unsetting updates that are newer than frozen versions.
-		if ( function_exists( 'wum_get_frozen_version' ) ) {
-			// Core Version Freeze
-			if ( strpos( $current_filter, 'update_core' ) !== false && isset( $transient->updates ) && is_array( $transient->updates ) ) {
-				$frozen_core_v = wum_get_frozen_version( 'core' );
-				if ( $frozen_core_v ) {
-					foreach ( $transient->updates as $k => $update_obj ) {
-						if ( is_object( $update_obj ) ) {
-							$update_version_to_check = '';
-							if ( isset( $update_obj->version ) ) {
-								$update_version_to_check = $update_obj->version;
-							} elseif ( isset( $update_obj->current ) ) { // Fallback for older structures
-								$update_version_to_check = $update_obj->current;
-							}
-
-							if ( $update_version_to_check && version_compare( $update_version_to_check, $frozen_core_v, '>' ) ) {
-								unset( $transient->updates[ $k ] );
-							}
-						}
-					}
-				}
-			}
-
-			// Plugin Version Freeze
-			if ( strpos( $current_filter, 'update_plugins' ) !== false && isset( $transient->response ) && is_array( $transient->response ) ) {
-				foreach ( $transient->response as $plugin_file => $plugin_update_data ) {
-					if ( is_object( $plugin_update_data ) ) {
-						$frozen_plugin_v = wum_get_frozen_version( 'plugin', $plugin_file );
-						if ( $frozen_plugin_v && isset( $plugin_update_data->new_version ) && version_compare( $plugin_update_data->new_version, $frozen_plugin_v, '>' ) ) {
-							unset( $transient->response[ $plugin_file ] );
-						}
-					}
-				}
-			}
-
-			// Theme Version Freeze
-			if ( strpos( $current_filter, 'update_themes' ) !== false && isset( $transient->response ) && is_array( $transient->response ) ) {
-				foreach ( $transient->response as $theme_slug => $theme_update_data ) {
-					if ( is_object( $theme_update_data ) ) {
-						$frozen_theme_v = wum_get_frozen_version( 'theme', $theme_slug );
-						if ( $frozen_theme_v && isset( $theme_update_data->new_version ) && version_compare( $theme_update_data->new_version, $frozen_theme_v, '>' ) ) {
-							unset( $transient->response[ $theme_slug ] );
-						}
-					}
-				}
-			}
-		}
-
-		// --- 2. Handle security monitoring for core ---
-		// If monitoring security updates for core, return the $transient (which has now been processed by Version Freeze).
-		if ( ! empty( $this->settings['monitor_security_updates'] ) && ( strpos( $current_filter, 'update_core' ) !== false ) ) {
+		// Monitoring needs real update data to report available updates.
+		if ( self::is_security_check_in_progress() ) {
 			return $transient;
 		}
 
-		// --- 3. Handle global disable settings ---
-		// Determine if an empty transient should be returned based on global settings.
-		$return_empty_transient_flag = false;
-		if ( strpos( $current_filter, 'update_themes' ) !== false && ! empty( $this->settings['disable_theme_updates'] ) ) {
-			$return_empty_transient_flag = true;
-		} elseif ( strpos( $current_filter, 'update_plugins' ) !== false && ! empty( $this->settings['disable_plugin_updates'] ) ) {
-			$return_empty_transient_flag = true;
-		} elseif ( strpos( $current_filter, 'update_core' ) !== false && ! empty( $this->settings['disable_core_updates'] ) ) {
-			// This condition is met if core updates are globally disabled AND security monitoring for core is OFF
-			$return_empty_transient_flag = true;
+		$type = $this->get_update_type_from_filter( current_filter() );
+
+		if ( '' === $type ) {
+			return $transient;
 		}
 
-		if ( $return_empty_transient_flag ) {
-			$empty_transient_obj               = new stdClass();
-			$empty_transient_obj->last_checked = time();
+		if ( is_object( $transient ) ) {
+			$this->apply_version_freeze( $type, $transient );
+		}
 
-			if ( strpos( $current_filter, 'update_core' ) !== false ) {
-				if ( ! isset( $wp_version ) ) { // $wp_version is needed for core's version_checked
-					include_once ABSPATH . WPINC . '/version.php';
+		// Core update data is kept available when monitoring is enabled.
+		if ( 'core' === $type && ! empty( $this->settings['monitor_security_updates'] ) ) {
+			return $transient;
+		}
+
+		if ( ! $this->is_type_disabled( $type ) ) {
+			return $transient;
+		}
+
+		return $this->get_empty_transient( $type );
+	}
+
+	/**
+	 * Resolve an update type from a WordPress filter name.
+	 *
+	 * @since 1.1.0
+	 * @param string $filter_name Current filter name.
+	 * @return string core|plugin|theme or an empty string.
+	 */
+	private function get_update_type_from_filter( $filter_name ) {
+		if ( ! is_string( $filter_name ) || '' === $filter_name ) {
+			return '';
+		}
+
+		if ( false !== strpos( $filter_name, 'update_core' ) ) {
+			return 'core';
+		}
+
+		if ( false !== strpos( $filter_name, 'update_plugins' ) ) {
+			return 'plugin';
+		}
+
+		if ( false !== strpos( $filter_name, 'update_themes' ) ) {
+			return 'theme';
+		}
+
+		return '';
+	}
+
+	/**
+	 * Remove updates newer than a frozen version from a transient.
+	 *
+	 * @since 1.1.0
+	 * @param string   $type      core|plugin|theme.
+	 * @param stdClass $transient Update transient object.
+	 * @return void
+	 */
+	private function apply_version_freeze( $type, $transient ) {
+		if ( 'core' === $type && isset( $transient->updates ) && is_array( $transient->updates ) ) {
+			$frozen_version = wum_get_frozen_version( 'core' );
+
+			if ( $frozen_version ) {
+				foreach ( $transient->updates as $key => $update ) {
+					if ( ! is_object( $update ) ) {
+						continue;
+					}
+
+					$new_version = isset( $update->version ) ? $update->version : '';
+
+					if ( $new_version && version_compare( $new_version, $frozen_version, '>' ) ) {
+						unset( $transient->updates[ $key ] );
+					}
 				}
-				$empty_transient_obj->version_checked = isset( $wp_version ) ? $wp_version : '';
-				$empty_transient_obj->updates         = array();
-				$empty_transient_obj->response        = 'latest'; // Standard for no core updates
-			} else { // Plugins or Themes
-				$empty_transient_obj->response     = array();
-				$empty_transient_obj->translations = array();
 			}
-			return $empty_transient_obj;
+
+			return;
 		}
 
-		// --- 4. If not returned yet, updates for this type are generally enabled ---
-		// Return the $transient, which has been processed by Version Freeze and not overridden by global disables.
+		if ( ! isset( $transient->response ) || ! is_array( $transient->response ) ) {
+			return;
+		}
+
+		$slug_key = 'plugin' === $type ? 'plugin' : 'theme';
+
+		foreach ( $transient->response as $slug => $update ) {
+			if ( ! is_object( $update ) || empty( $update->new_version ) ) {
+				continue;
+			}
+
+			$frozen_version = wum_get_frozen_version( $slug_key, $slug );
+
+			if ( $frozen_version && version_compare( $update->new_version, $frozen_version, '>' ) ) {
+				unset( $transient->response[ $slug ] );
+			}
+		}
+	}
+
+	/**
+	 * Build an empty update transient for a disabled update type.
+	 *
+	 * @since 1.1.0
+	 * @param string $type core|plugin|theme.
+	 * @return stdClass
+	 */
+	private function get_empty_transient( $type ) {
+		global $wp_version;
+
+		$transient               = new stdClass();
+		$transient->last_checked = time();
+
+		if ( 'core' === $type ) {
+			if ( empty( $wp_version ) ) {
+				include_once ABSPATH . WPINC . '/version.php';
+			}
+
+			$transient->version_checked = isset( $wp_version ) ? $wp_version : '';
+			$transient->updates         = array();
+			$transient->response        = 'latest';
+		} else {
+			$transient->response     = array();
+			$transient->translations = array();
+		}
+
 		return $transient;
 	}
 
@@ -330,9 +462,14 @@ class Complete_Updates_Manager {
 	 * @return array        Modified tests array
 	 */
 	public function remove_update_health_checks( $tests ) {
-		// Remove tests related to updates
+		if ( ! is_array( $tests ) || ! wum_is_any_update_disabled() ) {
+			return $tests;
+		}
+
+		// Remove tests related to updates.
 		unset( $tests['async']['background_updates'] );
 		unset( $tests['direct']['plugin_theme_auto_updates'] );
+
 		return $tests;
 	}
 
@@ -362,15 +499,15 @@ class Complete_Updates_Manager {
 			return $allcaps;
 		}
 
-		if ( ! empty( $this->settings['disable_plugin_updates'] ) ) {
+		if ( $this->is_type_disabled( 'plugin' ) ) {
 			$allcaps['update_plugins'] = false;
 		}
 
-		if ( ! empty( $this->settings['disable_theme_updates'] ) ) {
+		if ( $this->is_type_disabled( 'theme' ) ) {
 			$allcaps['update_themes'] = false;
 		}
 
-		if ( ! empty( $this->settings['disable_core_updates'] ) ) {
+		if ( $this->is_type_disabled( 'core' ) ) {
 			$allcaps['update_core'] = false;
 		}
 
@@ -429,11 +566,6 @@ class Complete_Updates_Manager {
 
 		// Remove scheduled update check actions
 		remove_action( 'init', 'wp_schedule_update_checks' );
-
-		// Conditionally remove all plugin API filters (prevents plugin update checks)
-		if ( ! empty( $this->settings['disable_plugins_api_filter'] ) ) {
-			remove_all_filters( 'plugins_api' );
-		}
 	}
 
 	/**
@@ -455,13 +587,8 @@ class Complete_Updates_Manager {
 		// Clear scheduled theme update hook (WP 2.8 - 3.0)
 		wp_clear_scheduled_hook( 'wp_update_themes' );
 
-		// Remove theme update check when loading update-core.php (WP 3.0+)
+		// Remove theme update check when loading update-core.php.
 		remove_action( 'load-update-core.php', 'wp_update_themes' );
-		// Clear scheduled theme update hook again for newer WP
-		wp_clear_scheduled_hook( 'wp_update_themes' );
-
-		// Disable theme update information in options
-		add_filter( 'pre_option_theme_updates', '__return_empty_array' );
 	}
 
 	/**
@@ -483,13 +610,8 @@ class Complete_Updates_Manager {
 		// Clear scheduled plugin update hook (WP 2.8 - 3.0)
 		wp_clear_scheduled_hook( 'wp_update_plugins' );
 
-		// Remove plugin update check when loading update-core.php (WP 3.0+)
+		// Remove plugin update check when loading update-core.php.
 		remove_action( 'load-update-core.php', 'wp_update_plugins' );
-		// Clear scheduled plugin update hook again for newer WP
-		wp_clear_scheduled_hook( 'wp_update_plugins' );
-
-		// Disable plugin update information in options
-		add_filter( 'pre_option_plugin_updates', '__return_empty_array' );
 	}
 
 	/**
@@ -500,27 +622,18 @@ class Complete_Updates_Manager {
 	 * @return void
 	 */
 	private function disable_core_updates() {
-		// Disable core update information in options (WP 2.8 - 3.0)
-		add_filter( 'pre_option_update_core', '__return_null' );
-		// Remove scheduled core version check (WP 2.8 - 3.0)
+		// Remove scheduled core version check (WP 2.8 - 3.0).
 		remove_action( 'wp_version_check', 'wp_version_check' );
-		// Remove maybe update core action on admin init (WP 2.8 - 3.0)
+		// Remove maybe update core action on admin init (WP 2.8 - 3.0).
 		remove_action( 'admin_init', '_maybe_update_core' );
-		// Clear scheduled core version check hook (WP 2.8 - 3.0)
+		// Clear scheduled core version check hook.
 		wp_clear_scheduled_hook( 'wp_version_check' );
 
-		// Clear scheduled core version check hook again for newer WP (WP 3.0+)
-		wp_clear_scheduled_hook( 'wp_version_check' );
-
-		// Remove automatic update actions (WP 3.7+)
+		// Remove automatic update actions (WP 3.7+).
 		remove_action( 'wp_maybe_auto_update', 'wp_maybe_auto_update' );
 		remove_action( 'admin_init', 'wp_maybe_auto_update' );
 		remove_action( 'admin_init', 'wp_auto_update_core' );
 		wp_clear_scheduled_hook( 'wp_maybe_auto_update' );
-
-		// Additionally: hide notifications about available core updates
-		add_filter( 'pre_option_update_core', '__return_null' );
-		add_filter( 'pre_site_transient_update_core', '__return_null' );
 	}
 
 	/**

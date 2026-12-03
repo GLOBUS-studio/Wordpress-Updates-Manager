@@ -1,74 +1,45 @@
 # Complete Updates Manager
 
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
-[![WordPress](https://img.shields.io/badge/WordPress-plugin-blue.svg)](https://wordpress.org/)
+[![License: GPL-2.0](https://img.shields.io/badge/license-GPL--2.0-blue.svg)](LICENSE)
+[![WordPress](https://img.shields.io/badge/WordPress-5.8%2B-blue.svg)](https://wordpress.org/)
 [![PHP](https://img.shields.io/badge/PHP-%3E%3D7.4-777BB4.svg)](https://www.php.net/)
 
-Advanced tool to fully disable WordPress theme, plugin and core update checking, related cronjobs and notifications with customization options.
+Control WordPress core, plugin and theme update checks, cron jobs and admin notifications from one settings screen.
 
-The Complete Update Manager plugin provides a robust solution to disable the WordPress update checking system. It prevents WordPress from checking for updates including cronjobs, and suppresses all update-related notifications in the admin area.
+Complete Updates Manager is intended for controlled environments: staging sites, locked legacy installations, client sites with a separate patch process, and projects where an unexpected update could break custom code. It is not a replacement for a maintenance process.
 
 ## Why Use This Plugin
 
-Some scenarios demand **fixed, stable environments** -- such as white-labeled projects, custom development, or legacy support.
+Some projects need a fixed, predictable environment. This plugin gives administrators a UI for update controls that would otherwise require constants or custom filters, and it adds per-item version freeze and optional update monitoring.
 
-This plugin disables all update mechanisms and suppresses admin notices, giving you a **cleaner dashboard**, reduced load on admin pages, and zero unexpected updates.
-
----
+It does not make an outdated site safe. Disabling updates blocks security fixes too. Use it only when another process reviews and applies updates.
 
 ## Key Features
 
-* **Completely disables WordPress core updates** -- Avoid major version changes without your approval
-* **Prevents plugin update checks and notifications** -- No more plugin update prompts
-* **Blocks theme update checks and notifications** -- Preserve custom themes from unintentional overwrites
-* **Removes update-related items from Site Health screen** -- Clean Site Health interface
-* **Blocks update requests to WordPress API servers** -- Reduce background requests
-* **Disables all automatic update email notifications** -- No more update emails cluttering your inbox
-* **Includes admin bar notification showing that updates are disabled** -- Quick visual status indicator
-* **Configurable settings page to customize which updates to disable** -- Selectively control core, themes, plugins
-* **Security monitoring option for critical updates** -- Stay informed about vulnerabilities even when updates are disabled
-* **Version Freeze** -- Freeze WordPress core, plugin, or theme at a specific version. Updates above this version are blocked, even manual ones. Manage freeze settings in a dedicated tab on the plugin settings page
+* Independently disable WordPress core, plugin and theme update checks
+* Remove update-related cron events and automatic update emails
+* Hide update counters and notices in the admin area
+* Remove update-related Site Health checks
+* Block WordPress.org update requests for the update types you disable
+* Show an admin bar indicator while update checks are disabled
+* Optional update monitoring that reports available updates while normal checks are disabled
+* Version Freeze: hide updates above a chosen core, plugin or theme version
 
----
+## Version Freeze Scope
 
-## Important Security Notice
+Version Freeze hides newer versions from the WordPress update screens. It does not block direct ZIP uploads, WP-CLI updates, or file replacement through hosting tools.
 
-It is *critical* to keep your WordPress theme, core and plugins up to date when not using this plugin. If you do not, your site could become **vulnerable to security issues** or performance problems.
+## Multisite
 
-We recommend using the security monitoring feature to stay informed about critical security updates even when regular updates are disabled. You can temporarily enable updates as needed.
-
----
-
-## Who Should Use Complete Updates Manager
-
-* Site owners who prefer **manual update control**
-* Agencies managing **client websites** with locked-down configurations
-* Developers maintaining **legacy or modified plugins/themes**
-* Multisite administrators seeking update consistency across networks
-
----
-
-## Plugin Highlights
-
-* Compatible with **single-site and multisite**
-* Lightweight, no bloat, no performance hit
-* Fully translatable and **i18n-ready** (5 languages)
-* Clean, PSR-compliant code structure
-* WordPress Coding Standards compliant
-* Static analysis with PHPStan
-* Tested with PHP 7.4 -- 8.3
-
----
+The plugin is designed for single-site installations. It can be activated on individual sites in a multisite network, but it does not provide network-wide settings or network activation support.
 
 ## Installation & Usage
 
-1. Install and activate the plugin
-2. Navigate to **Settings -> Updates Manager**
-3. Choose which updates to disable (core, plugins, themes)
-4. Optionally enable **security monitoring**
-5. To check for updates, temporarily deactivate the plugin
-
----
+1. Install and activate the plugin.
+2. Navigate to **Settings > Updates Manager**.
+3. Choose which update checks to disable (core, plugins, themes).
+4. Optionally enable update monitoring.
+5. To use the normal WordPress update screens, temporarily deactivate the plugin.
 
 ## Development
 
@@ -101,8 +72,6 @@ npm install
 
 The plugin source lives in `dist/complete-updates-manager/`. Files are edited directly in that directory.
 
----
-
 ## License
 
-GPL-3.0. See [LICENSE](LICENSE).
+GPL-2.0-or-later. See [LICENSE](LICENSE).

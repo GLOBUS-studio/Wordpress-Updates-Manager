@@ -1,5 +1,7 @@
 # AGENTS.md
 
+allways use caveman skill in ultra mode!!!!
+
 ## Repo overview
 
 WordPress plugin -- **Complete Updates Manager**. Disables core/plugin/theme update checks, cronjobs, and notifications in WordPress.
@@ -17,10 +19,10 @@ WordPress plugin -- **Complete Updates Manager**. Disables core/plugin/theme upd
 
 ## Conventions
 
-- PHP **7.4+** minimum, WordPress **3.8+** minimum
+- PHP **7.4+** minimum, WordPress **5.8+** minimum
 - Function prefix: `wum_` | Constant prefix: `WUM_` | Text domain: `complete-updates-manager`
 - Classes follow WordPress naming: `Complete_Updates_Manager`, `Complete_Updates_Manager_Admin`, `Complete_Updates_Manager_Settings`
-- GPL-2.0-or-later license (per plugin header), GPL-3.0 per repo LICENSE file
+- GPL-2.0-or-later license (plugin header, readme, and repo LICENSE)
 - POT file generated via [Loco Translate](https://localise.biz/) 2.7.2
 - WordPress Coding Standards (WPCS) via `phpcs.xml.dist`
 - Static analysis via `phpstan.neon` (level 5)
@@ -31,7 +33,7 @@ WordPress plugin -- **Complete Updates Manager**. Disables core/plugin/theme upd
 - Version Freeze data: `wum_version_freeze` option (array with `core`, `plugin`, `theme` sub-keys)
 - Security issues cache: `wum_security_issues` option, `wum_security_check` transient
 - First activation: `wum_first_activation_done`, `wum_show_activation_notice`
-- Settings page at **Settings > Updates Manager** (`options-general.php?page=complete-updates-manager`), with three tabs: General, Security Monitoring, Version Freeze
+- Settings page at **Settings > Updates Manager** (`options-general.php?page=complete-updates-manager`), with three tabs: General, Update Monitoring, Version Freeze
 
 ## Build / test / lint
 
@@ -45,8 +47,8 @@ npm install          # Install Node dependencies (CSS/JS minification)
 | `composer phpcs` | WordPress Coding Standards check |
 | `composer phpcs:fix` | Auto-fix WPCS issues |
 | `composer phpstan` | Static analysis (level 5, optional) |
-| `composer test` | PHPUnit tests (43 tests, brain/monkey) |
-| `composer lint` | Run phpcs |
+| `composer test` | PHPUnit tests (137 tests, brain/monkey) |
+| `composer lint` | Run phpcs + phpstan |
 | `npm run build` | Minify CSS + JS to `dist/.../assets/` |
 
 CI runs on push/PR via `.github/workflows/ci.yml` -- PHP lint (PHPCS), static analysis (PHPStan), unit tests (PHPUnit) across PHP 7.4 -- 8.3.

@@ -10,7 +10,7 @@ if (!defined('WPINC')) {
     define('WPINC', 'wp-includes');
 }
 if (!defined('WUM_VERSION')) {
-    define('WUM_VERSION', '1.0.2');
+    define('WUM_VERSION', '1.1.0');
 }
 if (!defined('WUM_PLUGIN_DIR')) {
     define('WUM_PLUGIN_DIR', '/var/www/html/wp-content/plugins/complete-updates-manager/');
@@ -25,5 +25,5 @@ if (!defined('WUM_MIN_PHP_VERSION')) {
     define('WUM_MIN_PHP_VERSION', '7.4');
 }
 if (!defined('WUM_MIN_WP_VERSION')) {
-    define('WUM_MIN_WP_VERSION', '3.8');
+    define('WUM_MIN_WP_VERSION', '5.8');
 }

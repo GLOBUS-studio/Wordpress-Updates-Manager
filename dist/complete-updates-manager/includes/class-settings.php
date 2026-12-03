@@ -14,21 +14,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Complete_Updates_Manager_Settings {
 
 	/**
-	 * Default settings
-	 *
-	 * @since 1.0.1
-	 * @var array
-	 */
-	private $default_settings = array(
-		'disable_core_updates'       => 1,
-		'disable_plugin_updates'     => 1,
-		'disable_theme_updates'      => 1,
-		'monitor_security_updates'   => 0,
-		'security_check_interval'    => 'daily',
-		'disable_plugins_api_filter' => 0,
-	);
-
-	/**
 	 * Initialize the settings functionality
 	 *
 	 * @since  1.0.1
@@ -127,52 +112,38 @@ class Complete_Updates_Manager_Settings {
 			)
 		);
 
-		// Disable plugins_api filter Setting
-		add_settings_field(
-			'disable_plugins_api_filter',
-			__( 'Completely Disable plugins_api Filter', 'complete-updates-manager' ),
-			array( $this, 'render_checkbox_field' ),
-			'complete-updates-manager',
-			'wum_general_section',
-			array(
-				'id'          => 'disable_plugins_api_filter',
-				'label'       => __( 'Disable plugins_api filter', 'complete-updates-manager' ),
-				'description' => __( 'Warning: Enabling this option will call remove_all_filters(\'plugins_api\'). This can prevent all plugin update checks but may also interfere with other plugins that use this filter for legitimate purposes (e.g., modifying plugin information screens). Use with caution.', 'complete-updates-manager' ),
-			)
-		);
-
-		// Security Monitoring Section
+		// Security Monitoring Section.
 		add_settings_section(
 			'wum_security_section',
-			__( 'Security Monitoring', 'complete-updates-manager' ),
+			__( 'Update Monitoring', 'complete-updates-manager' ),
 			array( $this, 'render_security_section' ),
-			'complete-updates-manager'
+			'complete-updates-manager-security'
 		);
 
-		// Security Monitoring Setting
+		// Security Monitoring Setting.
 		add_settings_field(
 			'monitor_security_updates',
-			__( 'Security Update Monitoring', 'complete-updates-manager' ),
+			__( 'Update Monitoring', 'complete-updates-manager' ),
 			array( $this, 'render_checkbox_field' ),
-			'complete-updates-manager',
+			'complete-updates-manager-security',
 			'wum_security_section',
 			array(
 				'id'          => 'monitor_security_updates',
-				'label'       => __( 'Monitor for security updates', 'complete-updates-manager' ),
-				'description' => __( 'Even with updates disabled, check for and notify about critical security updates', 'complete-updates-manager' ),
+				'label'       => __( 'Monitor available updates while update checks are disabled', 'complete-updates-manager' ),
+				'description' => __( 'Checks WordPress.org for available updates and flags core versions marked as insecure. Plugin and theme results list available updates, which may include security fixes.', 'complete-updates-manager' ),
 			)
 		);
 
-		// Security Check Interval Setting
+		// Security Check Interval Setting.
 		add_settings_field(
 			'security_check_interval',
 			__( 'Check Frequency', 'complete-updates-manager' ),
 			array( $this, 'render_select_field' ),
-			'complete-updates-manager',
+			'complete-updates-manager-security',
 			'wum_security_section',
 			array(
 				'id'      => 'security_check_interval',
-				'label'   => __( 'How often to check for security updates', 'complete-updates-manager' ),
+				'label'   => __( 'How often to check for available updates', 'complete-updates-manager' ),
 				'options' => array(
 					'daily'  => __( 'Daily', 'complete-updates-manager' ),
 					'weekly' => __( 'Weekly', 'complete-updates-manager' ),
@@ -188,17 +159,38 @@ class Complete_Updates_Manager_Settings {
 	 * @return array        Sanitized settings
 	 */
 	public function sanitize_settings( $input ) {
-		$sanitized = array();
-
-		// Sanitize checkboxes (0 or 1)
-		$checkboxes = array( 'disable_core_updates', 'disable_plugin_updates', 'disable_theme_updates', 'monitor_security_updates', 'disable_plugins_api_filter' );
-		foreach ( $checkboxes as $checkbox ) {
-			$sanitized[ $checkbox ] = isset( $input[ $checkbox ] ) ? 1 : 0;
+		if ( ! is_array( $input ) ) {
+			$input = array();
 		}
 
-		// Sanitize select fields
-		if ( isset( $input['security_check_interval'] ) ) {
-			$sanitized['security_check_interval'] = sanitize_text_field( $input['security_check_interval'] );
+		$defaults = wum_get_default_settings();
+		$existing = get_option( 'wum_settings', $defaults );
+
+		if ( ! is_array( $existing ) ) {
+			$existing = array();
+		}
+
+		$sanitized = array_intersect_key( wp_parse_args( $existing, $defaults ), $defaults );
+
+		$form = isset( $input['form'] ) && is_scalar( $input['form'] )
+			? sanitize_key( wp_unslash( (string) $input['form'] ) )
+			: 'general';
+
+		if ( 'security' === $form ) {
+			$sanitized['monitor_security_updates'] = ! empty( $input['monitor_security_updates'] ) ? 1 : 0;
+
+			$interval = isset( $input['security_check_interval'] ) && is_scalar( $input['security_check_interval'] )
+				? sanitize_key( wp_unslash( (string) $input['security_check_interval'] ) )
+				: 'daily';
+
+			$sanitized['security_check_interval'] = in_array( $interval, array( 'daily', 'weekly' ), true ) ? $interval : 'daily';
+
+			return $sanitized;
+		}
+
+		// The general form only submits the three update-type checkboxes.
+		foreach ( array( 'disable_core_updates', 'disable_plugin_updates', 'disable_theme_updates' ) as $checkbox ) {
+			$sanitized[ $checkbox ] = ! empty( $input[ $checkbox ] ) ? 1 : 0;
 		}
 
 		return $sanitized;
@@ -213,7 +205,7 @@ class Complete_Updates_Manager_Settings {
 	public function render_general_section() {
 		echo '<div class="notice notice-warning inline" style="margin: 10px 0; padding: 10px;">';
 		echo '<p><strong>' . esc_html__( 'Security Warning:', 'complete-updates-manager' ) . '</strong> ';
-		echo esc_html__( 'Disabling updates may leave your site vulnerable to security threats. Use with caution and enable security monitoring below.', 'complete-updates-manager' ) . '</p>';
+		echo esc_html__( 'Disabling updates may leave your site vulnerable to security threats. Use with caution and enable update monitoring on the Update Monitoring tab.', 'complete-updates-manager' ) . '</p>';
 		echo '</div>';
 		echo '<p>' . esc_html__( 'Configure which WordPress update functionality should be disabled.', 'complete-updates-manager' ) . '</p>';
 	}
@@ -225,7 +217,7 @@ class Complete_Updates_Manager_Settings {
 	 * @return void
 	 */
 	public function render_security_section() {
-		echo '<p>' . esc_html__( 'Configure security monitoring options while updates are disabled.', 'complete-updates-manager' ) . '</p>';
+		echo '<p>' . esc_html__( 'Configure update monitoring while regular update checks are disabled. Monitoring reports available updates; it does not install them.', 'complete-updates-manager' ) . '</p>';
 	}
 
 	/**
@@ -377,7 +369,7 @@ class Complete_Updates_Manager_Settings {
 			</table>
 			<p><input type="submit" class="button button-primary" value="<?php esc_attr_e( 'Save Freeze Settings', 'complete-updates-manager' ); ?>" /></p>
 		</form>
-		<p class="description"><?php esc_html_e( 'Specify a version to freeze. Updates above this version will be blocked, even manually.', 'complete-updates-manager' ); ?></p>
+		<p class="description"><?php esc_html_e( 'Specify a version to freeze. Updates above this version are hidden from WordPress update screens. Direct ZIP uploads and WP-CLI updates are not blocked.', 'complete-updates-manager' ); ?></p>
 		<?php
 	}
 
@@ -391,28 +383,52 @@ class Complete_Updates_Manager_Settings {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		if ( isset( $_POST['wum_version_freeze_nonce'] ) && wp_verify_nonce( $_POST['wum_version_freeze_nonce'], 'wum_version_freeze_action' ) ) {
-			$freeze = isset( $_POST['wum_version_freeze'] ) ? $_POST['wum_version_freeze'] : array();
-			$clean  = array();
-			if ( ! empty( $freeze['core'] ) ) {
-				$clean['core'] = sanitize_text_field( $freeze['core'] );
-			}
-			if ( ! empty( $freeze['plugin'] ) && is_array( $freeze['plugin'] ) ) {
-				foreach ( $freeze['plugin'] as $file => $ver ) {
-					if ( ! empty( $ver ) ) {
-						$clean['plugin'][ $file ] = sanitize_text_field( $ver );
-					}
-				}
-			}
-			if ( ! empty( $freeze['theme'] ) && is_array( $freeze['theme'] ) ) {
-				foreach ( $freeze['theme'] as $slug => $ver ) {
-					if ( ! empty( $ver ) ) {
-						$clean['theme'][ $slug ] = sanitize_text_field( $ver );
-					}
-				}
-			}
-			update_option( 'wum_version_freeze', $clean );
+
+		$nonce = isset( $_POST['wum_version_freeze_nonce'] ) && is_string( $_POST['wum_version_freeze_nonce'] )
+			? sanitize_text_field( wp_unslash( $_POST['wum_version_freeze_nonce'] ) )
+			: '';
+
+		if ( '' === $nonce || ! wp_verify_nonce( $nonce, 'wum_version_freeze_action' ) ) {
+			return;
 		}
+
+		$freeze = isset( $_POST['wum_version_freeze'] ) && is_array( $_POST['wum_version_freeze'] )
+			? wp_unslash( $_POST['wum_version_freeze'] )
+			: array();
+
+		$clean = array();
+
+		if ( ! empty( $freeze['core'] ) ) {
+			$core_version = wum_sanitize_version( $freeze['core'] );
+
+			if ( '' !== $core_version ) {
+				$clean['core'] = $core_version;
+			}
+		}
+
+		if ( ! empty( $freeze['plugin'] ) && is_array( $freeze['plugin'] ) ) {
+			foreach ( $freeze['plugin'] as $file => $version ) {
+				$file    = sanitize_text_field( (string) $file );
+				$version = wum_sanitize_version( $version );
+
+				if ( '' !== $file && '' !== $version ) {
+					$clean['plugin'][ $file ] = $version;
+				}
+			}
+		}
+
+		if ( ! empty( $freeze['theme'] ) && is_array( $freeze['theme'] ) ) {
+			foreach ( $freeze['theme'] as $slug => $version ) {
+				$slug    = sanitize_key( (string) $slug );
+				$version = wum_sanitize_version( $version );
+
+				if ( '' !== $slug && '' !== $version ) {
+					$clean['theme'][ $slug ] = $version;
+				}
+			}
+		}
+
+		update_option( 'wum_version_freeze', $clean );
 	}
 
 	/**
@@ -424,7 +440,7 @@ class Complete_Updates_Manager_Settings {
 	public function render_settings_tabs( $active = '' ) {
 		$tabs = array(
 			'general'  => __( 'General', 'complete-updates-manager' ),
-			'security' => __( 'Security Monitoring', 'complete-updates-manager' ),
+			'security' => __( 'Update Monitoring', 'complete-updates-manager' ),
 			'freeze'   => __( 'Version Freeze', 'complete-updates-manager' ),
 		);
 		echo '<h2 class="nav-tab-wrapper">';
@@ -446,7 +462,15 @@ class Complete_Updates_Manager_Settings {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		$tab = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : 'general';
+
+		$tab = isset( $_GET['tab'] ) && is_string( $_GET['tab'] )
+			? sanitize_key( wp_unslash( $_GET['tab'] ) )
+			: 'general';
+
+		if ( ! in_array( $tab, array( 'general', 'security', 'freeze' ), true ) ) {
+			$tab = 'general';
+		}
+
 		$this->maybe_save_version_freeze();
 		?>
 		<div class="wrap">
@@ -456,14 +480,24 @@ class Complete_Updates_Manager_Settings {
 				<form action="options.php" method="post">
 					<?php
 					settings_fields( 'wum_settings_group' );
+					?>
+					<input type="hidden" name="wum_settings[form]" value="general" />
+					<?php
 					do_settings_sections( 'complete-updates-manager' );
 					submit_button( __( 'Save Settings', 'complete-updates-manager' ) );
 					?>
 				</form>
 			<?php elseif ( $tab === 'security' ) : ?>
-				<div style="margin-top:20px;">
-					<?php $this->render_security_section(); ?>
-				</div>
+				<form action="options.php" method="post">
+					<?php
+					settings_fields( 'wum_settings_group' );
+					?>
+					<input type="hidden" name="wum_settings[form]" value="security" />
+					<?php
+					do_settings_sections( 'complete-updates-manager-security' );
+					submit_button( __( 'Save Settings', 'complete-updates-manager' ) );
+					?>
+				</form>
 			<?php elseif ( $tab === 'freeze' ) : ?>
 				<div style="margin-top:20px;">
 					<?php $this->render_version_freeze_tab(); ?>
@@ -483,8 +517,14 @@ class Complete_Updates_Manager_Settings {
 	 * @return array Plugin settings
 	 */
 	public function get_settings() {
-		$settings = get_option( 'wum_settings', $this->default_settings );
-		return wp_parse_args( $settings, $this->default_settings );
+		$defaults = wum_get_default_settings();
+		$settings = get_option( 'wum_settings', $defaults );
+
+		if ( ! is_array( $settings ) ) {
+			$settings = array();
+		}
+
+		return wp_parse_args( $settings, $defaults );
 	}
 
 	/**
@@ -505,13 +545,17 @@ class Complete_Updates_Manager_Settings {
 	 */
 	public function check_security_updates() {
 		$settings = $this->get_settings();
-		$interval = $settings['security_check_interval'] === 'weekly' ? WEEK_IN_SECONDS : DAY_IN_SECONDS;
+
+		if ( empty( $settings['monitor_security_updates'] ) ) {
+			return;
+		}
+
+		$interval = 'weekly' === $settings['security_check_interval'] ? WEEK_IN_SECONDS : DAY_IN_SECONDS;
 
 		if ( false === get_transient( 'wum_security_check' ) ) {
-			// Use WordPress core APIs to get security update information safely
 			$this->fetch_security_updates();
 
-			// Set transient to prevent frequent checks
+			// Set transient to prevent frequent checks.
 			set_transient( 'wum_security_check', 1, $interval );
 		}
 	}
@@ -523,55 +567,53 @@ class Complete_Updates_Manager_Settings {
 	 * @return void
 	 */
 	private function fetch_security_updates() {
-		// Get WordPress version information
-		include ABSPATH . WPINC . '/version.php';
+		global $wp_version;
 
-		if ( ! isset( $wp_version ) ) {
+		if ( empty( $wp_version ) ) {
+			include_once ABSPATH . WPINC . '/version.php';
+		}
 
-			global $wp_version;
+		if ( empty( $wp_version ) ) {
+			return;
+		}
 
-			if ( ! isset( $wp_version ) ) {
+		Complete_Updates_Manager::set_security_check_in_progress( true );
+
+		try {
+			$response = wp_remote_get(
+				'https://api.wordpress.org/core/stable-check/1.0/',
+				array( 'timeout' => 5 )
+			);
+
+			if ( is_wp_error( $response ) ) {
 				return;
 			}
+
+			$body     = wp_remote_retrieve_body( $response );
+			$releases = json_decode( $body, true );
+
+			if ( ! is_array( $releases ) || empty( $releases ) ) {
+				return;
+			}
+
+			$issues = array();
+
+			if ( isset( $releases[ $wp_version ] ) && 'insecure' === $releases[ $wp_version ] ) {
+				$issues[] = array(
+					'type'    => 'core',
+					/* translators: %s: WordPress version. */
+					'message' => sprintf( __( 'Your WordPress version (%s) is marked as insecure by WordPress.org.', 'complete-updates-manager' ), $wp_version ),
+				);
+			}
+
+			$this->check_plugin_security_updates( $issues );
+			$this->check_theme_security_updates( $issues );
+		} finally {
+			Complete_Updates_Manager::set_security_check_in_progress( false );
 		}
 
-		// Use a safe API endpoint to check for security updates
-		$url      = 'https://api.wordpress.org/core/stable-check/1.0/';
-		$response = wp_remote_get( $url );
-
-		if ( is_wp_error( $response ) ) {
-			return;
-		}
-
-		$body     = wp_remote_retrieve_body( $response );
-		$releases = json_decode( $body, true );
-
-		if ( ! is_array( $releases ) || empty( $releases ) ) {
-			return;
-		}
-
-		$security_issues = array();
-
-		// Check if current version has security issues
-		if ( isset( $releases[ $wp_version ] ) && $releases[ $wp_version ] === 'insecure' ) {
-			$security_issues[] = array(
-				'type'    => 'core',
-				'message' => sprintf(
-					/* translators: %s: WordPress version */
-					__( 'Your WordPress version (%s) has known security issues.', 'complete-updates-manager' ),
-					$wp_version
-				),
-			);
-		}
-
-		// Check for plugin security updates
-		$this->check_plugin_security_updates( $security_issues );
-
-		// Check for theme security updates
-		$this->check_theme_security_updates( $security_issues );
-
-		if ( ! empty( $security_issues ) ) {
-			update_option( 'wum_security_issues', $security_issues );
+		if ( ! empty( $issues ) ) {
+			update_option( 'wum_security_issues', $issues );
 		} else {
 			delete_option( 'wum_security_issues' );
 		}
@@ -584,28 +626,37 @@ class Complete_Updates_Manager_Settings {
 	 * @return void
 	 */
 	private function check_plugin_security_updates( &$security_issues ) {
-		// Temporarily allow plugin update checks
+		if ( ! function_exists( 'wp_update_plugins' ) || ! function_exists( 'get_plugin_data' ) ) {
+			return;
+		}
+
+		// Temporarily allow plugin update checks.
 		delete_site_transient( 'update_plugins' );
 		wp_update_plugins();
 
 		$plugin_updates = get_site_transient( 'update_plugins' );
 
-		if ( ! empty( $plugin_updates->response ) ) {
-			foreach ( $plugin_updates->response as $plugin_file => $plugin_data ) {
-				if ( ! empty( $plugin_data->new_version ) && file_exists( WP_PLUGIN_DIR . '/' . $plugin_file ) ) {
-					$plugin_info       = get_plugin_data( WP_PLUGIN_DIR . '/' . $plugin_file, false, false );
-					$security_issues[] = array(
-						'type'    => 'plugin',
-						'message' => sprintf(
-							/* translators: 1: Plugin name, 2: Current version, 3: New version */
-							__( 'Plugin "%1$s" has an update available (v%2$s → v%3$s). This may include security fixes.', 'complete-updates-manager' ),
-							$plugin_info['Name'],
-							$plugin_info['Version'],
-							$plugin_data->new_version
-						),
-					);
-				}
+		if ( ! is_object( $plugin_updates ) || empty( $plugin_updates->response ) || ! is_array( $plugin_updates->response ) ) {
+			return;
+		}
+
+		foreach ( $plugin_updates->response as $plugin_file => $plugin_data ) {
+			if ( empty( $plugin_data->new_version ) || ! file_exists( WP_PLUGIN_DIR . '/' . $plugin_file ) ) {
+				continue;
 			}
+
+			$plugin_info = get_plugin_data( WP_PLUGIN_DIR . '/' . $plugin_file, false, false );
+
+			$security_issues[] = array(
+				'type'    => 'plugin',
+				'message' => sprintf(
+					/* translators: 1: Plugin name, 2: Current version, 3: New version. */
+					__( 'Plugin "%1$s" has an update available (v%2$s to v%3$s). Review whether it contains security fixes.', 'complete-updates-manager' ),
+					$plugin_info['Name'],
+					$plugin_info['Version'],
+					$plugin_data->new_version
+				),
+			);
 		}
 	}
 
@@ -616,30 +667,41 @@ class Complete_Updates_Manager_Settings {
 	 * @return void
 	 */
 	private function check_theme_security_updates( &$security_issues ) {
-		// Temporarily allow theme update checks
+		if ( ! function_exists( 'wp_update_themes' ) || ! function_exists( 'wp_get_theme' ) ) {
+			return;
+		}
+
+		// Temporarily allow theme update checks.
 		delete_site_transient( 'update_themes' );
 		wp_update_themes();
 
 		$theme_updates = get_site_transient( 'update_themes' );
 
-		if ( ! empty( $theme_updates->response ) ) {
-			foreach ( $theme_updates->response as $theme_slug => $theme_data ) {
-				if ( ! empty( $theme_data['new_version'] ) ) {
-					$theme = wp_get_theme( $theme_slug );
-					if ( $theme->exists() ) {
-						$security_issues[] = array(
-							'type'    => 'theme',
-							'message' => sprintf(
-								/* translators: 1: Theme name, 2: Current version, 3: New version */
-								__( 'Theme "%1$s" has an update available (v%2$s → v%3$s). This may include security fixes.', 'complete-updates-manager' ),
-								$theme->get( 'Name' ),
-								$theme->get( 'Version' ),
-								$theme_data['new_version']
-							),
-						);
-					}
-				}
+		if ( ! is_object( $theme_updates ) || empty( $theme_updates->response ) || ! is_array( $theme_updates->response ) ) {
+			return;
+		}
+
+		foreach ( $theme_updates->response as $theme_slug => $theme_data ) {
+			if ( empty( $theme_data['new_version'] ) ) {
+				continue;
 			}
+
+			$theme = wp_get_theme( $theme_slug );
+
+			if ( ! $theme->exists() ) {
+				continue;
+			}
+
+			$security_issues[] = array(
+				'type'    => 'theme',
+				'message' => sprintf(
+					/* translators: 1: Theme name, 2: Current version, 3: New version. */
+					__( 'Theme "%1$s" has an update available (v%2$s to v%3$s). Review whether it contains security fixes.', 'complete-updates-manager' ),
+					$theme->get( 'Name' ),
+					$theme->get( 'Version' ),
+					$theme_data['new_version']
+				),
+			);
 		}
 	}
 
@@ -652,13 +714,13 @@ class Complete_Updates_Manager_Settings {
 	public function display_security_notices() {
 		$security_issues = get_option( 'wum_security_issues', array() );
 
-		if ( empty( $security_issues ) ) {
+		if ( ! is_array( $security_issues ) || empty( $security_issues ) ) {
 			return;
 		}
 
 		echo '<div class="notice notice-error is-dismissible">';
-		echo '<h3>' . esc_html__( 'Important WordPress Security Updates', 'complete-updates-manager' ) . '</h3>';
-		echo '<p>' . esc_html__( 'Even though updates are disabled, the following security issues were detected:', 'complete-updates-manager' ) . '</p>';
+		echo '<h3>' . esc_html__( 'Available WordPress Updates', 'complete-updates-manager' ) . '</h3>';
+		echo '<p>' . esc_html__( 'Even though update checks are disabled, the following updates or security concerns were detected:', 'complete-updates-manager' ) . '</p>';
 		echo '<ul>';
 
 		foreach ( $security_issues as $issue ) {

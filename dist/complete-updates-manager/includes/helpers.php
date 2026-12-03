@@ -5,6 +5,22 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * Get the default plugin settings.
+ *
+ * @since 1.1.0
+ * @return array Default settings.
+ */
+function wum_get_default_settings() {
+	return array(
+		'disable_core_updates'     => 1,
+		'disable_plugin_updates'   => 1,
+		'disable_theme_updates'    => 1,
+		'monitor_security_updates' => 0,
+		'security_check_interval'  => 'daily',
+	);
+}
+
+/**
  * Check if the current user has the capability to manage plugin settings
  *
  * @since  1.0.1
@@ -33,7 +49,7 @@ function wum_get_settings_url() {
  * @return void
  */
 function wum_log( $data, $log_type = 'info' ) {
-	if ( WP_DEBUG === true ) {
+	if ( defined( 'WP_DEBUG' ) && WP_DEBUG === true ) {
 		if ( is_array( $data ) || is_object( $data ) ) {
 			error_log( print_r( $data, true ) );
 		} else {
@@ -66,12 +82,27 @@ function wum_is_update_disabled( $type ) {
 
 	$settings = get_option( 'wum_settings' );
 
-	if ( empty( $settings ) || ! is_array( $settings ) ) {
-		return false;
+	if ( ! is_array( $settings ) ) {
+		$settings = array();
 	}
 
+	$settings = wp_parse_args( $settings, wum_get_default_settings() );
+
 	$setting_key = 'disable_' . $type . '_updates';
+
 	return ! empty( $settings[ $setting_key ] );
+}
+
+/**
+ * Check if at least one update type is disabled.
+ *
+ * @since 1.1.0
+ * @return boolean True if core, plugin or theme updates are disabled.
+ */
+function wum_is_any_update_disabled() {
+	return wum_is_update_disabled( 'core' )
+		|| wum_is_update_disabled( 'plugin' )
+		|| wum_is_update_disabled( 'theme' );
 }
 
 /**
@@ -102,7 +133,7 @@ function wum_verify_nonce( $nonce, $action ) {
 	if ( empty( $nonce ) || empty( $action ) ) {
 		return false;
 	}
-	return wp_verify_nonce( $nonce, $action );
+	return (bool) wp_verify_nonce( $nonce, $action );
 }
 
 /**
@@ -122,14 +153,7 @@ function wum_plugin_activation() {
 
 	// Set default options if they don't exist
 	if ( ! get_option( 'wum_settings' ) ) {
-		$default_settings = array(
-			'disable_core_updates'     => 1,
-			'disable_plugin_updates'   => 1,
-			'disable_theme_updates'    => 1,
-			'monitor_security_updates' => 0,
-			'security_check_interval'  => 'daily',
-		);
-		add_option( 'wum_settings', $default_settings );
+		add_option( 'wum_settings', wum_get_default_settings() );
 	}
 
 	// Set first activation flag and notice
@@ -163,6 +187,29 @@ function wum_plugin_deactivation() {
 }
 
 /**
+ * Sanitize a version number.
+ *
+ * Accepts only digits and dot-separated numeric parts, for example "6.5.2".
+ *
+ * @since 1.1.0
+ * @param string $version Raw version value.
+ * @return string Sanitized version or an empty string when invalid.
+ */
+function wum_sanitize_version( $version ) {
+	if ( ! is_scalar( $version ) ) {
+		return '';
+	}
+
+	$version = sanitize_text_field( wp_unslash( (string) $version ) );
+
+	if ( ! preg_match( '/^\d+(?:\.\d+)*$/', $version ) ) {
+		return '';
+	}
+
+	return $version;
+}
+
+/**
  * Get frozen version for a component
  *
  * @param string $type core|plugin|theme
@@ -171,6 +218,11 @@ function wum_plugin_deactivation() {
  */
 function wum_get_frozen_version( $type, $slug = '' ) {
 	$frozen = get_option( 'wum_version_freeze', array() );
+
+	if ( ! is_array( $frozen ) ) {
+		$frozen = array();
+	}
+
 	if ( $type === 'core' ) {
 		return isset( $frozen['core'] ) ? $frozen['core'] : null;
 	}

@@ -17,9 +17,6 @@ parameters:
     ignoreErrors:
         # Action callbacks (override_version_check, filter_cron_events) also used as filters
         - '#Action callback returns [a-z]+ but should not return anything#'
-        # False positive on empty() after get_plugin_data
-        - '#Variable \$plugin_data in empty\(\) always exists and is not falsy#'
-        - '#Result of \|\| is always false#'
     universalObjectCratesClasses:
         - WP_Post
         - WP_Theme

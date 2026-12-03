@@ -18,10 +18,11 @@
         "phpstan": "php -d memory_limit=1G vendor/phpstan/phpstan/phpstan analyse --memory-limit=1024M",
         "test": "phpunit --configuration tests/phpunit/phpunit.xml.dist --no-coverage",
         "lint": [
-            "@phpcs"
+            "@phpcs",
+            "@phpstan"
         ],
         "check": [
-            "@phpcs",
+            "@lint",
             "@test"
         ]
     },

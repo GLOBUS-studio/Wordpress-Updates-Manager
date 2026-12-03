@@ -39,20 +39,7 @@ class Complete_Updates_Manager_Admin {
 	 * @return void
 	 */
 	public function add_admin_bar_notice( $admin_bar ) {
-		// Only add if user can update core
-		if ( ! current_user_can( 'manage_options' ) ) {
-			return;
-		}
-
-		$plugin_file = WUM_PLUGIN_DIR . 'complete-updates-manager.php';
-
-		if ( ! file_exists( $plugin_file ) ) {
-			return;
-		}
-
-		$plugin_data = get_plugin_data( $plugin_file );
-
-		if ( empty( $plugin_data ) || ! is_array( $plugin_data ) || empty( $plugin_data['Name'] ) ) {
+		if ( ! current_user_can( 'manage_options' ) || ! wum_is_any_update_disabled() ) {
 			return;
 		}
 
@@ -64,28 +51,31 @@ class Complete_Updates_Manager_Admin {
 				'href'  => esc_url( wum_get_settings_url() ),
 				'meta'  => array(
 					'class' => 'wp-admin-bar-wum-notice',
-					'title' => sprintf(
-						/* translators: %s: Name of the plugin */
-						esc_attr__( '"%s" plugin is active - updates are disabled', 'complete-updates-manager' ),
-						esc_attr( $plugin_data['Name'] )
-					),
+					'title' => esc_attr__( 'Complete Updates Manager is active - some update checks are disabled', 'complete-updates-manager' ),
 				),
 			)
 		);
 	}
 
 	/**
-	 * Enqueue admin CSS and JS assets
+	 * Enqueue admin CSS and JS assets.
 	 *
+	 * @param string $hook_suffix Current admin page hook suffix.
 	 * @return void
 	 */
-	public function enqueue_admin_styles() {
-		wp_add_inline_style(
-			'admin-bar',
-			'.wp-admin-bar-wum-notice { background-color: rgba(255, 37, 37, 0.4) !important; } ' .
-			'.wp-admin-bar-wum-notice .dashicons { font-family: dashicons !important; padding-top: 7px; } ' .
-			'.plugins .wum-settings { color: #8b0d0d; font-weight: bold; }'
-		);
+	public function enqueue_admin_styles( $hook_suffix = '' ) {
+		if ( wp_style_is( 'admin-bar', 'enqueued' ) ) {
+			wp_add_inline_style(
+				'admin-bar',
+				'.wp-admin-bar-wum-notice { background-color: rgba(255, 37, 37, 0.4) !important; } ' .
+				'.wp-admin-bar-wum-notice .dashicons { font-family: dashicons !important; padding-top: 7px; } ' .
+				'.plugins .wum-settings { color: #8b0d0d; font-weight: bold; }'
+			);
+		}
+
+		if ( 'settings_page_complete-updates-manager' !== $hook_suffix ) {
+			return;
+		}
 
 		wp_enqueue_script(
 			'wum-admin',
@@ -112,7 +102,7 @@ class Complete_Updates_Manager_Admin {
 						esc_html__( 'Updates disabled', 'complete-updates-manager' ) . '</span>';
 
 		// Add documentation link
-		$docs_link = '<a href="https://globus.studio/wp-update-manager-disable-all-wordpress-updates-with-full-control/" target="_blank">' .
+		$docs_link = '<a href="https://globus.studio/wp-update-manager-disable-all-wordpress-updates-with-full-control/" target="_blank" rel="noopener noreferrer">' .
 					esc_html__( 'Documentation', 'complete-updates-manager' ) . '</a>';
 
 		// Make our links appear first
@@ -135,10 +125,14 @@ class Complete_Updates_Manager_Admin {
 			return;
 		}
 
-		// Check if user dismissed the notice
-		if ( isset( $_GET['wum_dismiss_notice'] ) && wp_verify_nonce( $_GET['_wpnonce'], 'wum_dismiss_notice' ) ) {
-			delete_option( 'wum_show_activation_notice' );
-			return;
+		// Check if the user dismissed the notice.
+		if ( isset( $_GET['wum_dismiss_notice'], $_GET['_wpnonce'] ) && is_string( $_GET['_wpnonce'] ) ) {
+			$nonce = sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) );
+
+			if ( wum_verify_nonce( $nonce, 'wum_dismiss_notice' ) ) {
+				delete_option( 'wum_show_activation_notice' );
+				return;
+			}
 		}
 
 		$dismiss_url = wp_nonce_url(
@@ -147,7 +141,7 @@ class Complete_Updates_Manager_Admin {
 		);
 		?>
 		<div class="notice notice-warning is-dismissible">
-			<h3><?php esc_html_e( 'Complete Update Manager - Important Security Notice', 'complete-updates-manager' ); ?></h3>
+			<h3><?php esc_html_e( 'Complete Updates Manager - Important Security Notice', 'complete-updates-manager' ); ?></h3>
 			<p>
 				<strong><?php esc_html_e( 'All WordPress updates have been disabled!', 'complete-updates-manager' ); ?></strong>
 				<?php esc_html_e( 'This includes core, plugin, and theme updates. Your site may become vulnerable to security issues if updates are not applied.', 'complete-updates-manager' ); ?>
