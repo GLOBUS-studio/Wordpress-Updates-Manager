@@ -8,6 +8,8 @@ Control WordPress core, plugin and theme update checks, cron jobs and admin noti
 
 Complete Updates Manager is intended for controlled environments: staging sites, locked legacy installations, client sites with a separate patch process, and projects where an unexpected update could break custom code. It is not a replacement for a maintenance process.
 
+![Complete Updates Manager settings screen](docs/screenshots/settings-general.png)
+
 ## Why Use This Plugin
 
 Some projects need a fixed, predictable environment. This plugin gives administrators a UI for update controls that would otherwise require constants or custom filters, and it adds per-item version freeze and optional update monitoring.
@@ -67,6 +69,12 @@ npm install
 | `composer lint` | Run both phpcs and phpstan |
 | `composer check` | Run lint + tests |
 | `npm run build` | Minify CSS and JS assets |
+| `npm run screenshots` | Generate screenshots and `docs/og-image.png` |
+| `npm run og-image` | Regenerate only `docs/og-image.png` |
+
+### Screenshots & OG image
+
+Screenshots and the social preview are rendered from standalone HTML mocks in `tools/screenshots/`. See [tools/screenshots/README.md](tools/screenshots/README.md) for details.
 
 ### Plugin Source
 

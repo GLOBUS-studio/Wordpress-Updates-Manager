@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Complete Updates Manager — WordPress admin mock</title>
+<style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+        font-size: 13px;
+        line-height: 1.4;
+        color: #1d2327;
+        background: #f0f0f1;
+        min-height: 100vh;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    /* Admin bar */
+    .admin-bar {
+        position: fixed;
+        top: 0; left: 0; right: 0;
+        height: 32px;
+        background: #1d2327;
+        color: #c3c4c7;
+        display: flex;
+        align-items: center;
+        padding: 0 12px 0 0;
+        font-size: 13px;
+        z-index: 100;
+    }
+    .admin-bar .wp-logo {
+        width: 32px; height: 32px;
+        display: flex; align-items: center; justify-content: center;
+        color: #fff; font-weight: 600; font-size: 16px;
+    }
+    .admin-bar .site-name { color: #f0f0f1; font-weight: 600; margin-right: 16px; }
+    .admin-bar .top-link { color: #c3c4c7; margin-right: 14px; }
+    .admin-bar .spacer { flex: 1; }
+    .admin-bar .admin-badge {
+        background: rgba(255, 37, 37, .4);
+        color: #fff;
+        padding: 4px 10px;
+        border-radius: 3px;
+        font-weight: 600;
+        display: flex; align-items: center; gap: 6px;
+        margin-right: 16px;
+    }
+    .admin-bar .admin-badge .shield { font-size: 13px; }
+    .admin-bar .howdy { color: #c3c4c7; }
+    .admin-bar .avatar {
+        width: 16px; height: 16px; border-radius: 50%;
+        background: linear-gradient(135deg, #72aee6, #2271b1);
+        margin-left: 8px;
+    }
+
+    /* Sidebar */
+    .admin-menu {
+        position: fixed;
+        top: 32px; bottom: 0; left: 0;
+        width: 160px;
+        background: #1d2327;
+        padding-top: 10px;
+        overflow: hidden;
+    }
+    .admin-menu .menu-item {
+        display: flex; align-items: center; gap: 8px;
+        color: #c3c4c7;
+        padding: 9px 12px;
+        font-size: 14px;
+    }
+    .admin-menu .menu-item .icon {
+        width: 18px; height: 18px;
+        fill: none;
+        stroke: #a7aaad;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+    }
+    .admin-menu .menu-item.active {
+        background: #2271b1;
+        color: #fff;
+        font-weight: 600;
+    }
+    .admin-menu .menu-item.active .icon { stroke: #fff; }
+    .admin-menu .menu-item.settings { margin-bottom: 6px; }
+    .admin-menu .menu-item.sub { padding-left: 38px; font-size: 13px; }
+    .admin-menu .menu-item.sub.active { background: transparent; color: #72aee6; font-weight: 400; }
+
+    /* Content */
+    .wp-body { margin: 32px 0 0 160px; padding: 20px 20px 60px; }
+    .wrap { max-width: 1100px; }
+    h1 {
+        font-size: 23px;
+        font-weight: 400;
+        margin: 4px 0 16px;
+        color: #1d2327;
+    }
+    h1 .version { font-size: 13px; color: #646970; margin-left: 8px; }
+
+    .nav-tab-wrapper {
+        border-bottom: 1px solid #c3c4c7;
+        margin: 0 0 20px;
+        padding: 0;
+        display: flex;
+        gap: 2px;
+    }
+    .nav-tab {
+        display: inline-block;
+        padding: 9px 14px;
+        margin-bottom: -1px;
+        border: 1px solid transparent;
+        border-bottom: none;
+        color: #50575e;
+        text-decoration: none;
+        font-size: 14px;
+        border-radius: 3px 3px 0 0;
+    }
+    .nav-tab-active {
+        background: #f0f0f1;
+        border-color: #c3c4c7;
+        color: #1d2327;
+        font-weight: 600;
+    }
+
+    .notice {
+        background: #fff;
+        border: 1px solid #c3c4c7;
+        border-left: 4px solid #dba617;
+        padding: 1px 12px;
+        margin: 10px 0 18px;
+        box-shadow: 0 1px 1px rgba(0,0,0,.04);
+    }
+    .notice p { margin: .7em 0; }
+    .notice strong { color: #1d2327; }
+
+    .description { color: #646970; font-size: 13px; margin: 6px 0 0; }
+
+    .form-table { width: 100%; border-collapse: collapse; margin: 0 0 12px; }
+    .form-table th {
+        width: 220px;
+        padding: 20px 10px 20px 0;
+        text-align: left;
+        vertical-align: top;
+        font-weight: 600;
+        color: #1d2327;
+    }
+    .form-table td { padding: 15px 10px 15px 0; vertical-align: top; }
+    .form-table label { font-weight: 600; }
+    .form-table .field-desc { margin: 6px 0 0; color: #646970; }
+
+    .checkbox {
+        width: 16px; height: 16px;
+        border: 1px solid #8c8f94;
+        border-radius: 4px;
+        background: #fff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        vertical-align: -3px;
+        margin-right: 6px;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 700;
+    }
+    .checkbox.checked { background: #2271b1; border-color: #2271b1; }
+
+    select {
+        min-width: 160px;
+        padding: 4px 24px 4px 8px;
+        font-size: 14px;
+        color: #2c3338;
+        border: 1px solid #8c8f94;
+        border-radius: 3px;
+        background: #fff;
+    }
+
+    .button {
+        display: inline-block;
+        padding: 4px 12px;
+        font-size: 13px;
+        line-height: 2;
+        border: 1px solid #2271b1;
+        border-radius: 3px;
+        background: #f6f7f7;
+        color: #2271b1;
+        text-decoration: none;
+        cursor: pointer;
+    }
+    .button-primary { background: #2271b1; color: #fff; }
+    .button-small { padding: 0 8px; line-height: 1.8; }
+
+    .wum-info-box {
+        margin-top: 20px;
+        padding: 15px;
+        background: #f8f8f8;
+        border-left: 4px solid #dc3232;
+    }
+    .wum-info-box h3 { margin: 0 0 8px; font-size: 14px; color: #1d2327; }
+    .wum-info-box p { margin: 0; color: #50575e; }
+
+    /* Version freeze table */
+    table.widefat {
+        width: 100%;
+        max-width: 900px;
+        border-collapse: collapse;
+        background: #fff;
+        border: 1px solid #c3c4c7;
+        box-shadow: 0 1px 1px rgba(0,0,0,.04);
+        margin-bottom: 16px;
+    }
+    .widefat th, .widefat td {
+        text-align: left;
+        padding: 10px 12px;
+        border-bottom: 1px solid #f0f0f1;
+        vertical-align: middle;
+    }
+    .widefat thead th {
+        background: #fff;
+        border-bottom: 1px solid #c3c4c7;
+        font-weight: 600;
+        font-size: 13px;
+    }
+    .widefat tbody tr:nth-child(odd) { background: #f6f7f7; }
+    .widefat td button { margin: 0; }
+    .freeze-input {
+        width: 110px;
+        padding: 4px 8px;
+        border: 1px solid #8c8f94;
+        border-radius: 3px;
+        font-size: 13px;
+    }
+    .status-active { color: #dc3232; font-weight: 700; }
+    .status-active a { color: #dc3232; text-decoration: none; font-weight: 400; margin-left: 4px; }
+    .status-active + a { color: #dc3232; text-decoration: none; margin-left: 4px; }
+    .status-idle { color: #999; }
+
+    [data-tab-panel] { display: none; }
+    body[data-tab="general"] [data-tab-panel="general"],
+    body[data-tab="monitoring"] [data-tab-panel="monitoring"],
+    body[data-tab="freeze"] [data-tab-panel="freeze"] { display: block; }
+
+    body[data-tab="general"] .nav-tab[data-tab="general"],
+    body[data-tab="monitoring"] .nav-tab[data-tab="monitoring"],
+    body[data-tab="freeze"] .nav-tab[data-tab="freeze"] {
+        background: #f0f0f1;
+        border-color: #c3c4c7;
+        color: #1d2327;
+        font-weight: 600;
+    }
+</style>
+</head>
+<body data-tab="general">
+    <div class="admin-bar">
+        <div class="wp-logo">W</div>
+        <div class="site-name">Example Site</div>
+        <div class="top-link">+ New</div>
+        <div class="spacer"></div>
+        <div class="admin-badge"><span class="shield">&#128737;</span> Updates Disabled</div>
+        <div class="howdy">Howdy, admin</div>
+        <div class="avatar"></div>
+    </div>
+
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+        <symbol id="i-posts" viewBox="0 0 24 24"><path d="M14 3l7 7-11 11H3v-7L14 3z"/><path d="M12 5l7 7"/></symbol>
+        <symbol id="i-media" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></symbol>
+        <symbol id="i-pages" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z"/><path d="M14 2v6h6"/></symbol>
+        <symbol id="i-comments" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H5l-3 3V12a8 8 0 0 1 8-8h3a8 8 0 0 1 8 8z"/></symbol>
+        <symbol id="i-appearance" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4h-1a2 2 0 0 1 0-4h4a4 4 0 0 0 4-4c0-3.5-4-6-9-6z"/><circle cx="8" cy="9" r="1"/><circle cx="13" cy="7" r="1"/><circle cx="7" cy="14" r="1"/></symbol>
+        <symbol id="i-plugins" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5"/><path d="M6 8h12v4a6 6 0 0 1-12 0z"/><path d="M12 18v3"/></symbol>
+        <symbol id="i-users" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+        <symbol id="i-tools" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.1 2.1-3-3z"/></symbol>
+        <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></symbol>
+    </svg>
+
+    <nav class="admin-menu">
+        <div class="menu-item"><svg class="icon"><use href="#i-dashboard"/></svg>Dashboard</div>
+        <div class="menu-item"><svg class="icon"><use href="#i-posts"/></svg>Posts</div>
+        <div class="menu-item"><svg class="icon"><use href="#i-media"/></svg>Media</div>
+        <div class="menu-item"><svg class="icon"><use href="#i-pages"/></svg>Pages</div>
+        <div class="menu-item"><svg class="icon"><use href="#i-comments"/></svg>Comments</div>
+        <div class="menu-item"><svg class="icon"><use href="#i-appearance"/></svg>Appearance</div>
+        <div class="menu-item"><svg class="icon"><use href="#i-plugins"/></svg>Plugins</div>
+        <div class="menu-item"><svg class="icon"><use href="#i-users"/></svg>Users</div>
+        <div class="menu-item"><svg class="icon"><use href="#i-tools"/></svg>Tools</div>
+        <div class="menu-item settings active"><svg class="icon"><use href="#i-settings"/></svg>Settings</div>
+        <div class="menu-item sub active">Updates Manager</div>
+    </nav>
+
+    <main class="wp-body">
+        <div class="wrap">
+            <h1>Updates Manager Settings <span class="version">1.1.0</span></h1>
+
+            <nav class="nav-tab-wrapper">
+                <a class="nav-tab" data-tab="general" href="#">General</a>
+                <a class="nav-tab" data-tab="monitoring" href="#">Update Monitoring</a>
+                <a class="nav-tab" data-tab="freeze" href="#">Version Freeze</a>
+            </nav>
+
+            <section data-tab-panel="general">
+                <div class="notice notice-warning inline">
+                    <p><strong>Security Warning:</strong> Disabling updates may leave your site vulnerable to security threats. Use with caution and enable update monitoring on the Update Monitoring tab.</p>
+                </div>
+                <p>Configure which WordPress update functionality should be disabled.</p>
+
+                <form>
+                    <table class="form-table" role="presentation">
+                        <tbody>
+                            <tr>
+                                <th scope="row">WordPress Core Updates</th>
+                                <td>
+                                    <label><span class="checkbox checked">&#10003;</span>Disable WordPress core updates</label>
+                                    <p class="field-desc">Prevents WordPress from checking for core updates</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Plugin Updates</th>
+                                <td>
+                                    <label><span class="checkbox checked">&#10003;</span>Disable plugin updates</label>
+                                    <p class="field-desc">Prevents WordPress from checking for plugin updates</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Theme Updates</th>
+                                <td>
+                                    <label><span class="checkbox checked">&#10003;</span>Disable theme updates</label>
+                                    <p class="field-desc">Prevents WordPress from checking for theme updates</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p><button class="button button-primary">Save Settings</button></p>
+                </form>
+
+                <div class="wum-info-box">
+                    <h3>Important Security Notice</h3>
+                    <p>Disabling updates may expose your site to security vulnerabilities. Use this plugin with caution and check for important security updates regularly.</p>
+                </div>
+            </section>
+
+            <section data-tab-panel="monitoring">
+                <p>Configure update monitoring while regular update checks are disabled. Monitoring reports available updates; it does not install them.</p>
+                <form>
+                    <table class="form-table" role="presentation">
+                        <tbody>
+                            <tr>
+                                <th scope="row">Update Monitoring</th>
+                                <td>
+                                    <label><span class="checkbox checked">&#10003;</span>Monitor available updates while update checks are disabled</label>
+                                    <p class="field-desc">Checks WordPress.org for available updates and flags core versions marked as insecure. Plugin and theme results list available updates, which may include security fixes.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Check Frequency</th>
+                                <td>
+                                    <select><option>Daily</option></select>
+                                    <p class="field-desc">How often to check for available updates</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p><button class="button button-primary">Save Settings</button></p>
+                </form>
+
+                <div class="wum-info-box">
+                    <h3>Important Security Notice</h3>
+                    <p>Disabling updates may expose your site to security vulnerabilities. Use this plugin with caution and check for important security updates regularly.</p>
+                </div>
+            </section>
+
+            <section data-tab-panel="freeze">
+                <h2>Version Freeze</h2>
+                <form>
+                    <table class="widefat fixed">
+                        <thead>
+                            <tr>
+                                <th>Component</th>
+                                <th>Current Version</th>
+                                <th></th>
+                                <th>Freeze at Version</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>WordPress Core</strong></td>
+                                <td>6.5</td>
+                                <td style="text-align:center"><button class="button button-small">&#8594;</button></td>
+                                <td><input class="freeze-input" value="6.5"></td>
+                                <td><span class="status-active">Freeze is active</span><a href="#">(cancel)</a></td>
+                            </tr>
+                            <tr>
+                                <td>Akismet Anti-spam</td>
+                                <td>5.3</td>
+                                <td style="text-align:center"><button class="button button-small">&#8594;</button></td>
+                                <td><input class="freeze-input" value=""></td>
+                                <td><span class="status-idle">Not frozen</span></td>
+                            </tr>
+                            <tr>
+                                <td>WooCommerce</td>
+                                <td>8.2.1</td>
+                                <td style="text-align:center"><button class="button button-small">&#8594;</button></td>
+                                <td><input class="freeze-input" value="8.2.1"></td>
+                                <td><span class="status-active">Freeze is active</span><a href="#">(cancel)</a></td>
+                            </tr>
+                            <tr>
+                                <td>Hello Dolly</td>
+                                <td>1.7.2</td>
+                                <td style="text-align:center"><button class="button button-small">&#8594;</button></td>
+                                <td><input class="freeze-input" value=""></td>
+                                <td><span class="status-idle">Not frozen</span></td>
+                            </tr>
+                            <tr>
+                                <td>Twenty Twenty-Four</td>
+                                <td>1.1</td>
+                                <td style="text-align:center"><button class="button button-small">&#8594;</button></td>
+                                <td><input class="freeze-input" value=""></td>
+                                <td><span class="status-idle">Not frozen</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p><button class="button button-primary">Save Freeze Settings</button></p>
+                </form>
+                <p class="description">Specify a version to freeze. Updates above this version are hidden from WordPress update screens. Direct ZIP uploads and WP-CLI updates are not blocked.</p>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const tab = params.get('tab');
+        if (tab) {
+            document.body.dataset.tab = tab;
+        }
+    </script>
+</body>
+</html>

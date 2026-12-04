@@ -16,6 +16,7 @@ WordPress plugin -- **Complete Updates Manager**. Disables core/plugin/theme upd
 - Uninstall: `dist/complete-updates-manager/uninstall.php`
 - Translations: `dist/complete-updates-manager/languages/` (POT + .po/.mo files for 5 languages)
 - Test stubs: `.wordpress/wp-includes/version.php`
+- Screenshot/OG generator: `tools/screenshots/` (Playwright, outputs to `docs/`)
 
 ## Conventions
 
@@ -50,5 +51,6 @@ npm install          # Install Node dependencies (CSS/JS minification)
 | `composer test` | PHPUnit tests (137 tests, brain/monkey) |
 | `composer lint` | Run phpcs + phpstan |
 | `npm run build` | Minify CSS + JS to `dist/.../assets/` |
+| `npm run screenshots` | Generate screenshots + `docs/og-image.png` |
 
 CI runs on push/PR via `.github/workflows/ci.yml` -- one job on PHP 8.3 running `composer check` (PHPCS + PHPStan + PHPUnit).

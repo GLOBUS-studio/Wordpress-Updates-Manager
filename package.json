@@ -5,11 +5,14 @@
         "build:css": "cleancss -o dist/complete-updates-manager/assets/admin.min.css dist/complete-updates-manager/assets/admin.css",
         "build:js": "terser dist/complete-updates-manager/assets/admin.js -o dist/complete-updates-manager/assets/admin.min.js -c -m",
         "build": "npm run build:css && npm run build:js",
-        "watch": "onchange 'dist/complete-updates-manager/assets/*.css' 'dist/complete-updates-manager/assets/*.js' -- npm run build"
+        "watch": "onchange 'dist/complete-updates-manager/assets/*.css' 'dist/complete-updates-manager/assets/*.js' -- npm run build",
+        "screenshots": "node tools/screenshots/generate.mjs",
+        "og-image": "node tools/screenshots/generate.mjs --og-only"
     },
     "devDependencies": {
         "clean-css-cli": "^5.6",
         "terser": "^5.31",
-        "onchange": "^7.1"
+        "onchange": "^7.1",
+        "playwright": "^1.65.0"
     }
 }
