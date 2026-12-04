@@ -24,5 +24,8 @@ define('WUM_PLUGIN_BASENAME', 'complete-updates-manager/complete-updates-manager
 define('WUM_MIN_PHP_VERSION', '7.4');
 define('WUM_MIN_WP_VERSION', '5.8');
 
+// Prevent plugin code from including .wordpress/wp-includes/version.php (not tracked in git).
+$GLOBALS['wp_version'] = '6.5';
+
 // Load Composer autoloader first.
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';

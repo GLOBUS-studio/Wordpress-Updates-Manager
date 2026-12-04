@@ -51,4 +51,4 @@ npm install          # Install Node dependencies (CSS/JS minification)
 | `composer lint` | Run phpcs + phpstan |
 | `npm run build` | Minify CSS + JS to `dist/.../assets/` |
 
-CI runs on push/PR via `.github/workflows/ci.yml` -- PHP lint (PHPCS), static analysis (PHPStan), unit tests (PHPUnit) across PHP 7.4 -- 8.3.
+CI runs on push/PR via `.github/workflows/ci.yml` -- one job on PHP 8.3 running `composer check` (PHPCS + PHPStan + PHPUnit).
