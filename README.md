@@ -4,11 +4,11 @@
 [![WordPress](https://img.shields.io/badge/WordPress-5.8%2B-blue.svg)](https://wordpress.org/)
 [![PHP](https://img.shields.io/badge/PHP-%3E%3D7.4-777BB4.svg)](https://www.php.net/)
 
+![Complete Updates Manager — control WordPress core, plugin and theme updates](docs/og-image.png)
+
 Control WordPress core, plugin and theme update checks, cron jobs and admin notifications from one settings screen.
 
 Complete Updates Manager is intended for controlled environments: staging sites, locked legacy installations, client sites with a separate patch process, and projects where an unexpected update could break custom code. It is not a replacement for a maintenance process.
-
-![Complete Updates Manager settings screen](docs/screenshots/settings-general.png)
 
 ## Why Use This Plugin
 
